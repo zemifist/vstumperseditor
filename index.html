@@ -20,6 +20,20 @@
     --danger:#ff5470;
   }
   *{box-sizing:border-box}
+  *{scrollbar-width:thin;scrollbar-color:var(--accent-line) rgba(255,255,255,.04)}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-track{background:rgba(255,255,255,.035);border-radius:999px}
+  ::-webkit-scrollbar-thumb{
+    background:var(--accent-line);
+    border:2px solid transparent;
+    background-clip:padding-box;
+    border-radius:999px;
+    transition:background .16s ease;
+  }
+  ::-webkit-scrollbar-thumb:hover{background:var(--accent);background-clip:padding-box}
+  ::-webkit-scrollbar-thumb:active{background:var(--accent);background-clip:padding-box}
+  ::-webkit-scrollbar-corner{background:transparent}
+  ::-webkit-scrollbar-button{display:none;height:0;width:0}
   html,body{height:100%}
   body{
     margin:0;
@@ -328,9 +342,66 @@
   select:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
   select:disabled{opacity:.45;cursor:not-allowed}
   input[type="range"]{
-    accent-color:var(--accent);
+    -webkit-appearance:none;
+    appearance:none;
+    flex:1 1 auto;
+    min-width:0;
     height:22px;
+    background:transparent;
     cursor:pointer;
+    --fill:0%;
+    accent-color:var(--accent);
+  }
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:6px;
+    border-radius:999px;
+    border:0;
+    background:linear-gradient(90deg,
+      var(--accent) 0,
+      var(--accent) var(--fill),
+      rgba(255,255,255,.10) var(--fill),
+      rgba(255,255,255,.10) 100%);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.35);
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    appearance:none;
+    width:16px;
+    height:16px;
+    margin-top:-5px;
+    border-radius:50%;
+    border:2px solid rgba(4,7,10,.9);
+    background:var(--accent);
+    box-shadow:0 0 0 1px var(--accent-line);
+    transition:transform .14s ease, box-shadow .14s ease;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb{transform:scale(1.08)}
+  input[type="range"]:active::-webkit-slider-thumb{
+    transform:scale(1.14);
+    box-shadow:0 0 0 2px var(--accent-line), 0 0 14px -2px var(--accent-glow);
+  }
+  input[type="range"]:focus-visible::-webkit-slider-thumb{
+    outline:2px solid var(--accent-line);
+    outline-offset:2px;
+  }
+  input[type="range"]::-moz-range-track{
+    height:6px;
+    border-radius:999px;
+    border:0;
+    background:rgba(255,255,255,.10);
+  }
+  input[type="range"]::-moz-range-progress{
+    height:6px;
+    border-radius:999px;
+    background:var(--accent);
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:13px;
+    height:13px;
+    border-radius:50%;
+    border:2px solid rgba(4,7,10,.9);
+    background:var(--accent);
+    box-shadow:0 0 0 1px var(--accent-line);
   }
   input[type="range"]:disabled{opacity:.45;cursor:not-allowed}
   .num-edit{
@@ -409,7 +480,7 @@
     margin:14px 0 0;
     min-height:240px;
     max-height:520px;
-    resize:vertical;
+    resize:none;
     border:1px solid var(--line);
     border-radius:10px;
     padding:12px 14px;
@@ -419,13 +490,15 @@
     font-family:inherit;
     font-size:11.5px;
     line-height:1.55;
-    color:#a9c3d1;
+    color:var(--accent);
+    color:color-mix(in srgb, var(--accent) 78%, #ffffff);
     white-space:pre;
     overflow:auto;
     tab-size:4;
   }
   textarea.script:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
   textarea.script:disabled{opacity:.5}
+  textarea.script::-webkit-resizer{display:none}
   .settings-grid{display:flex;flex-direction:column;gap:14px}
   .setting-card{
     border:1px solid var(--line);
@@ -636,7 +709,7 @@
         <span class="spacer"></span>
         <button class="btn btn-mini" id="btnResetScript" disabled>Reset</button>
       </div>
-      <p>Live Luau output. Everything in this box is what gets exported into <em>customGamemodeScript</em>; if the map already has a tick, it becomes <em>__vs_map_tick</em> and is called from the shared tick. Edit it directly and it stays yours until you hit Reset.</p>
+      <p>Live Luau output. Everything in this box is what gets exported into <em>customGamemodeScript</em>. If the map already has a <em>tick</em>, it is left untouched and the module code is appended after it, re-pointing the global so both run. Edit it directly and it stays yours until you hit Reset.</p>
       <textarea class="script hidden" id="scriptEditor" spellcheck="false" disabled></textarea>
     </div>
   </section>
@@ -917,6 +990,8 @@
     $("boostMax").value = cfg.boost.maxJumpSpeed;
     $("boostJumpNum").value = cfg.boost.jumpMultiplier;
     $("boostMaxNum").value = cfg.boost.maxJumpSpeed;
+
+    syncAllRangeFills();
 
     document.querySelectorAll(".card").forEach(function (card) {
       var toggle = card.querySelector('input[type="checkbox"]');
@@ -1291,11 +1366,26 @@
     }
   }
 
+  function syncRangeFill(el) {
+    var min = Number(el.min) || 0;
+    var max = Number(el.max) || 100;
+    var value = Number(el.value) || 0;
+    var pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
+    el.style.setProperty("--fill", Math.max(0, Math.min(100, pct)).toFixed(2) + "%");
+  }
+
+  function syncAllRangeFills() {
+    Array.prototype.forEach.call(document.querySelectorAll('input[type="range"]'), syncRangeFill);
+  }
+
   /* ------------------------------------------------------------------ *
    *  Wiring
    * ------------------------------------------------------------------ */
 
   function wire() {
+    document.addEventListener("input", function (e) {
+      if (e.target && e.target.type === "range") syncRangeFill(e.target);
+    });
     var editor = $("scriptEditor");
     editor.addEventListener("input", function () {
       manualScript = editor.value;
