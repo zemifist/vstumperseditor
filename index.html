@@ -922,12 +922,12 @@
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
       var saved = JSON.parse(raw);
-      cfg = deepMerge(DEFAULT_CONFIG, saved);
+      cfg.theme = saved.theme;
     } catch (e) { /* storage blocked or corrupt: defaults stay */ }
   }
 
   function saveSettings() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ theme: cfg.theme })); } catch (e) { /* ignore */ }
   }
 
   /* ------------------------------------------------------------------ *
