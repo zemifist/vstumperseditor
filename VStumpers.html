@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VStumpers</title>
+<style>
+  :root{
+    --accent:#3dffa2;
+    --accent-soft:rgba(61,255,162,.16);
+    --accent-line:rgba(61,255,162,.35);
+    --accent-glow:rgba(61,255,162,.45);
+    --bg:#04070a;
+    --panel:rgba(8,13,18,.30);
+    --panel-2:rgba(12,18,24,.44);
+    --glass-edge:inset 0 1px 0 rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.075);
+    --text:#d9e6ee;
+    --muted:#7f93a1;
+    --danger:#ff5470;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size:14px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  #matrix{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    opacity:.55;
+    pointer-events:none;
+  }
+  .vignette{
+    position:fixed;
+    inset:0;
+    z-index:0;
+    pointer-events:none;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, var(--accent-soft), transparent 70%),
+      radial-gradient(900px 500px at 50% 110%, rgba(0,0,0,.85), transparent 60%);
+  }
+  .shell{
+    position:relative;
+    z-index:1;
+    max-width:1020px;
+    margin:0 auto;
+    padding:0 20px 64px;
+  }
+  header.topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:18px;
+    padding:26px 4px 18px;
+    flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:14px;min-width:0}
+  h1{
+    margin:0;
+    font-size:30px;
+    line-height:1.05;
+    letter-spacing:.16em;
+    text-transform:uppercase;
+    color:var(--accent);
+    text-shadow:0 0 18px var(--accent-glow), 0 0 42px var(--accent-soft);
+  }
+  .brand-white{
+    color:#ffffff;
+    text-shadow:0 0 18px rgba(255,255,255,.28);
+  }
+  .beta{
+    font-size:.56em;
+    letter-spacing:.16em;
+    color:var(--muted);
+    border:1px solid var(--line);
+    border-radius:7px;
+    padding:4px 10px;
+    margin-left:8px;
+    vertical-align:middle;
+    text-shadow:none;
+    font-weight:600;
+  }
+  .pkgchip{
+    border:1px solid var(--line);
+    background:var(--panel);
+    padding:8px 14px;
+    border-radius:999px;
+    font-size:11.5px;
+    letter-spacing:.06em;
+    color:var(--muted);
+    white-space:nowrap;
+    max-width:100%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  .pkgchip.on{
+    border-color:var(--accent-line);
+    color:var(--accent);
+    box-shadow:0 0 22px -10px var(--accent-glow);
+  }
+  .toolbar{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    flex-wrap:wrap;
+    padding:14px;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:var(--panel);
+    box-shadow:var(--glass-edge);
+    backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);
+  }
+  .btn{
+    appearance:none;
+    border:1px solid var(--accent-line);
+    background:transparent;
+    color:var(--text);
+    font:inherit;
+    font-size:12.5px;
+    letter-spacing:.04em;
+    padding:10px 15px;
+    border-radius:10px;
+    cursor:pointer;
+    transition:background .16s ease, box-shadow .16s ease, color .16s ease, border-color .16s ease;
+  }
+  .btn:hover:not(:disabled){
+    background:var(--accent-soft);
+    box-shadow:0 0 20px -8px var(--accent-glow);
+  }
+  .btn.primary{
+    background:var(--accent);
+    border-color:var(--accent);
+    color:#04120b;
+    font-weight:700;
+  }
+  .btn.primary:hover:not(:disabled){background:var(--accent);box-shadow:0 0 28px -6px var(--accent-glow)}
+  .btn:disabled{opacity:.38;cursor:not-allowed}
+  .spacer{flex:1 1 auto}
+  .hint{
+    font-size:11.5px;
+    color:var(--muted);
+    letter-spacing:.03em;
+    min-height:1em;
+  }
+  .hint.warn{color:#ffb35c}
+  .tabs{
+    display:flex;
+    gap:8px;
+    margin:22px 0 16px;
+  }
+  .tab{
+    appearance:none;
+    border:1px solid transparent;
+    background:transparent;
+    color:var(--muted);
+    font:inherit;
+    font-size:12.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    padding:9px 18px;
+    border-radius:999px;
+    cursor:pointer;
+    transition:all .16s ease;
+  }
+  .tab:hover{color:var(--text)}
+  .tab.active{
+    color:var(--accent);
+    border-color:var(--accent-line);
+    background:var(--accent-soft);
+  }
+  .hidden{display:none !important}
+  .cards{display:flex;flex-direction:column;gap:14px}
+  .card{
+    border:1px solid var(--line);
+    border-radius:16px;
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    box-shadow:var(--glass-edge);
+    backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    overflow:hidden;
+    transition:border-color .2s ease, opacity .2s ease, box-shadow .2s ease;
+  }
+  .card.locked{opacity:.62}
+  .card.enabled{border-color:var(--accent-line);box-shadow:0 0 34px -18px var(--accent-glow)}
+  .card-head{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:16px 18px;
+    user-select:none;
+  }
+  .card-title{flex:1 1 auto;min-width:0}
+  .card-title h2{
+    margin:0;
+    font-size:15px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:9px;
+  }
+  .pill{
+    font-size:9.5px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--accent);
+    border:1px solid var(--accent-line);
+    border-radius:999px;
+    padding:2px 8px;
+    font-weight:600;
+  }
+  .card-title p{
+    margin:4px 0 0;
+    font-size:11.5px;
+    color:var(--muted);
+    letter-spacing:.02em;
+  }
+  .card-body{
+    max-height:0;
+    opacity:0;
+    visibility:hidden;
+    overflow:hidden;
+    padding:0 18px;
+    border-top:1px solid transparent;
+    transition:max-height .32s ease, opacity .2s ease, padding .32s ease, visibility 0s linear .32s;
+  }
+  .card.open .card-body{
+    max-height:1400px;
+    opacity:1;
+    visibility:visible;
+    padding:16px 18px 18px;
+    border-top-color:var(--line);
+    transition:max-height .38s ease, opacity .26s ease .06s, padding .32s ease, visibility 0s;
+  }
+  .switch{position:relative;display:inline-flex;align-items:center;flex:0 0 auto}
+  .switch input{position:absolute;opacity:0;width:0;height:0}
+  .track{
+    width:46px;height:25px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.05);
+    display:block;
+    position:relative;
+    transition:background .18s ease, border-color .18s ease;
+  }
+  .knob{
+    position:absolute;top:2px;left:2px;
+    width:19px;height:19px;border-radius:50%;
+    background:#5c6b76;
+    transition:transform .18s ease, background .18s ease;
+  }
+  .switch input:checked + .track{
+    background:var(--accent-soft);
+    border-color:var(--accent-line);
+  }
+  .switch input:checked + .track .knob{
+    transform:translateX(21px);
+    background:var(--accent);
+    box-shadow:0 0 14px var(--accent-glow);
+  }
+  .switch input:disabled + .track{opacity:.45}
+  .switch input:focus-visible + .track{outline:2px solid var(--accent-line);outline-offset:3px}
+  .segmented{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:8px;
+    margin-bottom:14px;
+  }
+  .segmented label{position:relative;display:block}
+  .segmented input{position:absolute;opacity:0;width:0;height:0}
+  .segmented span{
+    display:block;
+    text-align:center;
+    padding:10px 8px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    font-size:12px;
+    letter-spacing:.06em;
+    color:var(--muted);
+    cursor:pointer;
+    transition:all .16s ease;
+  }
+  .segmented input:checked + span{
+    color:var(--accent);
+    border-color:var(--accent-line);
+    background:var(--accent-soft);
+    box-shadow:0 0 22px -12px var(--accent-glow);
+  }
+  .segmented input:disabled + span{opacity:.45;cursor:not-allowed}
+  .segmented input:focus-visible + span{outline:2px solid var(--accent-line);outline-offset:2px}
+  .mode-panel{display:none}
+  .mode-panel.active{display:block}
+  .field{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+  .field > label{
+    flex:0 0 150px;
+    font-size:12px;
+    letter-spacing:.05em;
+    color:var(--muted);
+  }
+  .field > label b{color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+  .field select, .field input[type="range"]{flex:1 1 auto;min-width:0}
+  select{
+    appearance:none;
+    background:rgba(255,255,255,.04);
+    border:1px solid var(--line);
+    color:var(--text);
+    font:inherit;
+    font-size:12.5px;
+    padding:9px 12px;
+    border-radius:9px;
+    cursor:pointer;
+    background-image:linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position:calc(100% - 16px) 50%, calc(100% - 11px) 50%;
+    background-size:5px 5px, 5px 5px;
+    background-repeat:no-repeat;
+    padding-right:32px;
+  }
+  select:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+  select:disabled{opacity:.45;cursor:not-allowed}
+  input[type="range"]{
+    accent-color:var(--accent);
+    height:22px;
+    cursor:pointer;
+  }
+  input[type="range"]:disabled{opacity:.45;cursor:not-allowed}
+  .num-edit{
+    flex:0 0 auto;
+    width:64px;
+    padding:6px 6px;
+    text-align:center;
+    font:inherit;
+    font-size:12.5px;
+    font-variant-numeric:tabular-nums;
+    color:var(--accent);
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--accent-line);
+    border-radius:9px;
+    appearance:textfield;
+    -moz-appearance:textfield;
+  }
+  .num-edit::-webkit-outer-spin-button,
+  .num-edit::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .num-edit:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px;background:var(--accent-soft)}
+  .num-edit:disabled{opacity:.45;cursor:not-allowed}
+  .note{
+    margin:10px 0 0;
+    font-size:11.5px;
+    color:var(--muted);
+    letter-spacing:.02em;
+    line-height:1.55;
+  }
+  .note em{color:var(--accent);font-style:normal}
+  .mini-badge{
+    display:inline-block;
+    font-size:9.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    border:1px solid var(--accent-line);
+    border-radius:6px;
+    padding:2px 7px;
+    margin-left:8px;
+    vertical-align:middle;
+  }
+  .exportbox{
+    margin-top:16px;
+    border:1px dashed var(--line);
+    border-radius:14px;
+    padding:16px 18px;
+    background:var(--panel);
+    box-shadow:var(--glass-edge);
+    backdrop-filter:blur(16px) saturate(140%);
+    -webkit-backdrop-filter:blur(16px) saturate(140%);
+  }
+  .exportbox h3{
+    margin:0 0 6px;
+    font-size:12px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--accent);
+  }
+  .exportbox p{margin:0 0 12px;font-size:11.5px;color:var(--muted)}
+  .editor-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .editor-head h3{margin:0}
+  .edit-state{
+    font-size:9.5px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    border:1px solid var(--accent-line);
+    background:var(--accent-soft);
+    border-radius:6px;
+    padding:2px 8px;
+  }
+  .btn-mini{padding:5px 11px;font-size:11px;border-radius:8px}
+  textarea.script{
+    display:block;
+    width:100%;
+    margin:14px 0 0;
+    min-height:240px;
+    max-height:520px;
+    resize:vertical;
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:12px 14px;
+    background:rgba(0,0,0,.22);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    font-family:inherit;
+    font-size:11.5px;
+    line-height:1.55;
+    color:#a9c3d1;
+    white-space:pre;
+    overflow:auto;
+    tab-size:4;
+  }
+  textarea.script:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+  textarea.script:disabled{opacity:.5}
+  .settings-grid{display:flex;flex-direction:column;gap:14px}
+  .setting-card{
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:18px;
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    box-shadow:var(--glass-edge);
+    backdrop-filter:blur(18px) saturate(140%);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);
+  }
+  .setting-card h2{
+    margin:0 0 4px;
+    font-size:13px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+  }
+  .setting-card > p{margin:0 0 16px;font-size:11.5px;color:var(--muted)}
+  .theme-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  input[type="color"]{
+    width:56px;height:40px;
+    border:1px solid var(--accent-line);
+    border-radius:10px;
+    background:transparent;
+    padding:3px;
+    cursor:pointer;
+  }
+  .swatches{display:flex;gap:9px;flex-wrap:wrap}
+  .swatch{
+    width:30px;height:30px;
+    border-radius:9px;
+    border:1px solid rgba(255,255,255,.18);
+    cursor:pointer;
+    padding:0;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .swatch:hover{transform:translateY(-2px)}
+  .swatch.active{box-shadow:0 0 0 2px var(--bg), 0 0 0 3px currentColor}
+  .hexcode{
+    font-size:12px;
+    letter-spacing:.1em;
+    color:var(--accent);
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:6px 10px;
+    background:rgba(0,0,0,.3);
+  }
+  @media (max-width:640px){
+    h1{font-size:23px}
+    .field{flex-direction:column;align-items:stretch;gap:7px}
+    .field > label{flex:0 0 auto}
+    .segmented{grid-template-columns:1fr}
+    .toolbar{padding:12px}
+    .btn{flex:1 1 auto;text-align:center}
+    .spacer{display:none}
+  }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="vignette"></div>
+
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div>
+        <h1><span>VS</span><span class="brand-white">TUMPERS</span><span class="beta">( BETA )</span></h1>
+      </div>
+    </div>
+    <div class="pkgchip" id="pkgChip">no package.json loaded</div>
+  </header>
+
+  <div class="toolbar">
+    <button class="btn primary" id="btnImport">Import package.json</button>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden />
+    <button class="btn" id="btnExample">Load example package.json</button>
+    <button class="btn" id="btnExport" disabled>Export package_modded.json</button>
+    <span class="spacer"></span>
+    <span class="hint" id="hint">import a package.json to unlock modules</span>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="modules">Modules</button>
+    <button class="tab" data-tab="settings">Settings</button>
+  </nav>
+
+  <section id="panel-modules">
+    <div class="cards">
+
+      <article class="card locked" id="cardFly">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Fly</h2>
+            <p>Three modes, one active at a time.</p>
+          </div>
+          <label class="switch" title="Enable Fly">
+            <input type="checkbox" id="flyEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <div class="segmented" id="flyModes">
+            <label><input type="radio" name="flyMode" value="joystick" class="mod-input" checked disabled /><span>Joystick</span></label>
+            <label><input type="radio" name="flyMode" value="head" class="mod-input" disabled /><span>Head</span></label>
+            <label><input type="radio" name="flyMode" value="hand" class="mod-input" disabled /><span>Hand</span></label>
+          </div>
+
+          <div class="mode-panel active" data-mode="joystick">
+            <div class="field">
+              <label for="flyBtnJoystick">Toggle button</label>
+              <select id="flyBtnJoystick" class="mod-input" disabled></select>
+            </div>
+            <div class="field">
+              <label for="flySpeedJoystick">Speed</label>
+              <input type="range" id="flySpeedJoystick" min="10" max="50" step="1" value="20" class="mod-input" disabled />
+              <input type="number" id="flySpeedJoystickNum" class="num-edit mod-input" min="10" max="50" step="1" value="20" disabled />
+            </div>
+            <p class="note">Press the button to toggle fly on or off. Left stick strafes relative to <em>head yaw</em>, right stick goes up and down.</p>
+          </div>
+
+          <div class="mode-panel" data-mode="head">
+            <div class="field">
+              <label for="flyBtnHead">Hold button</label>
+              <select id="flyBtnHead" class="mod-input" disabled></select>
+            </div>
+            <div class="field">
+              <label for="flySpeedHead">Speed</label>
+              <input type="range" id="flySpeedHead" min="10" max="50" step="1" value="20" class="mod-input" disabled />
+              <input type="number" id="flySpeedHeadNum" class="num-edit mod-input" min="10" max="50" step="1" value="20" disabled />
+            </div>
+            <p class="note">Hold the button and you fly straight along where your <em>head</em> is pointing.</p>
+          </div>
+
+          <div class="mode-panel" data-mode="hand">
+            <div class="field">
+              <label for="flyBtnHand">Hold button</label>
+              <select id="flyBtnHand" class="mod-input" disabled></select>
+            </div>
+            <div class="field">
+              <label for="flySpeedHand">Speed</label>
+              <input type="range" id="flySpeedHand" min="10" max="50" step="1" value="20" class="mod-input" disabled />
+              <input type="number" id="flySpeedHandNum" class="num-edit mod-input" min="10" max="50" step="1" value="20" disabled />
+            </div>
+            <p class="note">The hand follows the button: a left-controller button flies off the <em>left hand</em>, a right-controller button flies off the <em id="flyHandHint">right hand</em>.</p>
+          </div>
+        </div>
+      </article>
+
+      <article class="card locked" id="cardSize">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Size Changer <span class="pill">client-side</span></h2>
+            <p>Hold a button, then push the joystick.</p>
+          </div>
+          <label class="switch" title="Enable Size Changer">
+            <input type="checkbox" id="sizeEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label for="sizeBtn">Hold button</label>
+            <select id="sizeBtn" class="mod-input" disabled></select>
+          </div>
+          <div class="field">
+            <label for="sizeStick">Joystick</label>
+            <select id="sizeStick" class="mod-input" disabled>
+              <option value="auto">Auto (opposite side of button)</option>
+              <option value="left">Left stick</option>
+              <option value="right">Right stick</option>
+            </select>
+          </div>
+          <p class="note">Hold the button, push the stick up to grow and down to shrink. With <em>B</em> selected, auto uses the <em>left stick</em>. Hard-limited between 0.1x and 5x.</p>
+        </div>
+      </article>
+
+      <article class="card locked" id="cardBoost">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Speed Boost</h2>
+            <p>Jump settings applied every tick — no keybind.</p>
+          </div>
+          <label class="switch" title="Enable Speed Boost">
+            <input type="checkbox" id="boostEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label for="boostJump">Jump multiplier</label>
+            <input type="range" id="boostJump" min="1" max="5" step="0.1" value="2" class="mod-input" disabled />
+            <input type="number" id="boostJumpNum" class="num-edit mod-input" min="1" max="5" step="0.1" value="2" disabled />
+          </div>
+          <div class="field">
+            <label for="boostMax">Max jump speed</label>
+            <input type="range" id="boostMax" min="6.5" max="50" step="0.5" value="10" class="mod-input" disabled />
+            <input type="number" id="boostMaxNum" class="num-edit mod-input" min="6.5" max="50" step="0.5" value="10" disabled />
+          </div>
+          <p class="note">Writes <em>PlayerSettings.jumpMultiplier</em> and <em>PlayerSettings.maxJumpSpeed</em> on every tick, after the map's own tick runs.</p>
+        </div>
+      </article>
+
+    </div>
+
+    <div class="exportbox">
+      <div class="editor-head">
+        <h3>Editor</h3>
+        <span class="edit-state hidden" id="editState">edited</span>
+        <span class="spacer"></span>
+        <button class="btn btn-mini" id="btnResetScript" disabled>Reset</button>
+      </div>
+      <p>Live Luau output. Everything in this box is what gets exported into <em>customGamemodeScript</em>; if the map already has a tick, it becomes <em>__vs_map_tick</em> and is called from the shared tick. Edit it directly and it stays yours until you hit Reset.</p>
+      <textarea class="script hidden" id="scriptEditor" spellcheck="false" disabled></textarea>
+    </div>
+  </section>
+
+  <section id="panel-settings" class="hidden">
+    <div class="settings-grid">
+      <div class="setting-card">
+        <h2>Theme</h2>
+        <p>Drives the whole interface and the matrix rain. Saved to localStorage.</p>
+        <div class="theme-row">
+          <input type="color" id="themeColor" value="#3dffa2" />
+          <span class="hexcode" id="themeHex">#3DFFA2</span>
+          <div class="swatches" id="swatches"></div>
+        </div>
+      </div>
+      <div class="setting-card">
+        <h2>Reset</h2>
+        <p>Restore every module setting and the theme to defaults.</p>
+        <button class="btn" id="btnReset">Reset settings</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement;
+
+  /* ------------------------------------------------------------------ *
+   *  Constants
+   * ------------------------------------------------------------------ */
+
+  var STORE_KEY = "vstumpers.settings.v1";
+
+  var BUTTONS = [
+    ["leftPrimaryButton", "Left Primary (X)"],
+    ["leftSecondaryButton", "Left Secondary (Y)"],
+    ["rightPrimaryButton", "Right Primary (A)"],
+    ["rightSecondaryButton", "Right Secondary (B)"],
+    ["leftTrigger", "Left Trigger"],
+    ["rightTrigger", "Right Trigger"],
+    ["leftGrip", "Left Grip"],
+    ["rightGrip", "Right Grip"]
+  ];
+
+  var THEMES = ["#3dffa2", "#38e8ff", "#ff4fd8", "#ffb03a", "#a97bff", "#ff5470", "#e8f4ff"];
+
+  var DEFAULT_CONFIG = {
+    theme: "#3dffa2",
+    fly: {
+      enabled: false,
+      mode: "joystick",
+      speed: { joystick: 20, head: 20, hand: 20 },
+      button: {
+        joystick: "leftPrimaryButton",
+        head: "rightPrimaryButton",
+        hand: "rightPrimaryButton"
+      }
+    },
+    size: {
+      enabled: false,
+      button: "rightSecondaryButton",
+      stick: "auto"
+    },
+    boost: {
+      enabled: false,
+      jumpMultiplier: 2,
+      maxJumpSpeed: 10
+    }
+  };
+
+  var EXAMPLE_PACKAGE = {
+    pcFileName: "example_win64",
+    androidFileName: "example_android",
+    descriptor: null,
+    initialScene: "",
+    initialScenes: ["main"],
+    customMapSupportVersion: 5,
+    maxPlayers: 10,
+    availableGameModes: [7],
+    defaultGameMode: 7,
+    disableHoldingHandsAllModes: false,
+    disableHoldingHandsCustomMode: false,
+    watchHoldDuration: 0.67,
+    watchShouldTagPlayer: false,
+    watchShouldKickPlayer: false,
+    watchInfectionOverride: false,
+    watchHoldDuration_Infection: 0.5,
+    watchShouldTagPlayer_Infection: false,
+    watchShouldKickPlayer_Infection: false,
+    watchCustomModeOverride: true,
+    watchHoldDuration_CustomMode: 2.0,
+    watchShouldTagPlayer_CustomMode: false,
+    watchShouldKickPlayer_CustomMode: false,
+    useUberShaderDynamicLighting: false,
+    uberShaderAmbientDynamicLight_R: 0.0,
+    uberShaderAmbientDynamicLight_G: 0.0,
+    uberShaderAmbientDynamicLight_B: 0.0,
+    uberShaderAmbientDynamicLight_A: 1.0,
+    customGamemodeScript: "",
+    luauDevMode: false
+  };
+
+  /* ------------------------------------------------------------------ *
+   *  State
+   * ------------------------------------------------------------------ */
+
+  var cfg = clone(DEFAULT_CONFIG);
+  var pkg = null;
+  var manualScript = null;
+  var themeRgb = { r: 61, g: 255, b: 162 };
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function deepMerge(base, over) {
+    var out = Array.isArray(base) ? base.slice() : Object.assign({}, base);
+    if (!over || typeof over !== "object") return out;
+    Object.keys(over).forEach(function (k) {
+      var b = base[k];
+      var o = over[k];
+      if (o && typeof o === "object" && !Array.isArray(o) && b && typeof b === "object" && !Array.isArray(b)) {
+        out[k] = deepMerge(b, o);
+      } else if (o !== undefined && o !== null) {
+        out[k] = o;
+      }
+    });
+    return out;
+  }
+
+  function loadSettings() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw);
+      cfg = deepMerge(DEFAULT_CONFIG, saved);
+    } catch (e) { /* storage blocked or corrupt: defaults stay */ }
+  }
+
+  function saveSettings() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Theme + matrix
+   * ------------------------------------------------------------------ */
+
+  function hexToRgb(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+    if (!m) return { r: 61, g: 255, b: 162 };
+    var n = parseInt(m[1], 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    var h = function (v) { return ("0" + Math.max(0, Math.min(255, Math.round(v))).toString(16)).slice(-2); };
+    return "#" + h(r) + h(g) + h(b);
+  }
+
+  function applyTheme(hex) {
+    var rgb = hexToRgb(hex);
+    var norm = rgbToHex(rgb.r, rgb.g, rgb.b);
+    themeRgb = rgb;
+    cfg.theme = norm;
+    root.style.setProperty("--accent", norm);
+    root.style.setProperty("--accent-soft", "rgba(" + rgb.r + "," + rgb.g + "," + rgb.b + ",0.16)");
+    root.style.setProperty("--accent-line", "rgba(" + rgb.r + "," + rgb.g + "," + rgb.b + ",0.38)");
+    root.style.setProperty("--accent-glow", "rgba(" + rgb.r + "," + rgb.g + "," + rgb.b + ",0.48)");
+    $("themeColor").value = norm;
+    $("themeHex").textContent = norm.toUpperCase();
+    Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (s) {
+      s.classList.toggle("active", s.getAttribute("data-color").toLowerCase() === norm.toLowerCase());
+    });
+  }
+
+  function startMatrix() {
+    var canvas = $("matrix");
+    var ctx = canvas.getContext("2d");
+    var glyphs = "アカサタナハマヤラワ0123456789ABCDEFXYZ$+-<>/\\|";
+    var fontSize = 15;
+    var cols = 0;
+    var drops = [];
+    var last = 0;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      cols = Math.ceil(canvas.width / fontSize);
+      drops = [];
+      for (var i = 0; i < cols; i++) drops.push(Math.random() * (-canvas.height / fontSize));
+      ctx.fillStyle = "#04070a";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function frame(t) {
+      requestAnimationFrame(frame);
+      if (t - last < 46) return;
+      last = t;
+      ctx.fillStyle = "rgba(4,7,10,0.13)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = fontSize + "px monospace";
+      var r = themeRgb.r, g = themeRgb.g, b = themeRgb.b;
+      for (var i = 0; i < cols; i++) {
+        var ch = glyphs.charAt(Math.floor(Math.random() * glyphs.length));
+        var y = drops[i] * fontSize;
+        ctx.fillStyle = "rgba(" + r + "," + g + "," + b + ",0.9)";
+        ctx.fillText(ch, i * fontSize, y);
+        ctx.fillStyle = "rgba(" + r + "," + g + "," + b + ",0.22)";
+        ctx.fillText(glyphs.charAt(Math.floor(Math.random() * glyphs.length)), i * fontSize, y - fontSize);
+        if (y > canvas.height && Math.random() > 0.975) drops[i] = 0;
+        drops[i] += 1;
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  UI construction
+   * ------------------------------------------------------------------ */
+
+  function fillButtons(select) {
+    BUTTONS.forEach(function (b) {
+      var opt = document.createElement("option");
+      opt.value = b[0];
+      opt.textContent = b[1];
+      select.appendChild(opt);
+    });
+  }
+
+  function buildSwatches() {
+    var wrap = $("swatches");
+    THEMES.forEach(function (color) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch";
+      btn.style.background = color;
+      btn.style.color = color;
+      btn.setAttribute("data-color", color);
+      btn.setAttribute("aria-label", "theme " + color);
+      btn.addEventListener("click", function () {
+        applyTheme(color);
+        saveSettings();
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  function syncUI() {
+    $("flyEnabled").checked = cfg.fly.enabled;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="flyMode"]'), function (r) {
+      r.checked = r.value === cfg.fly.mode;
+    });
+    updateModePanels();
+
+    $("flyBtnJoystick").value = cfg.fly.button.joystick;
+    $("flyBtnHead").value = cfg.fly.button.head;
+    $("flyBtnHand").value = cfg.fly.button.hand;
+    $("flySpeedJoystick").value = cfg.fly.speed.joystick;
+    $("flySpeedHead").value = cfg.fly.speed.head;
+    $("flySpeedHand").value = cfg.fly.speed.hand;
+    $("flySpeedJoystickNum").value = cfg.fly.speed.joystick;
+    $("flySpeedHeadNum").value = cfg.fly.speed.head;
+    $("flySpeedHandNum").value = cfg.fly.speed.hand;
+    updateHandHint();
+
+    $("sizeEnabled").checked = cfg.size.enabled;
+    $("sizeBtn").value = cfg.size.button;
+    $("sizeStick").value = cfg.size.stick;
+
+    $("boostEnabled").checked = cfg.boost.enabled;
+    $("boostJump").value = cfg.boost.jumpMultiplier;
+    $("boostMax").value = cfg.boost.maxJumpSpeed;
+    $("boostJumpNum").value = cfg.boost.jumpMultiplier;
+    $("boostMaxNum").value = cfg.boost.maxJumpSpeed;
+
+    document.querySelectorAll(".card").forEach(function (card) {
+      var toggle = card.querySelector('input[type="checkbox"]');
+      var on = !toggle || toggle.checked;
+      card.classList.toggle("enabled", !!(toggle && toggle.checked));
+      card.classList.toggle("open", on);
+    });
+  }
+
+  function updateModePanels() {
+    Array.prototype.forEach.call(document.querySelectorAll(".mode-panel"), function (p) {
+      p.classList.toggle("active", p.getAttribute("data-mode") === cfg.fly.mode);
+    });
+  }
+
+  function updateHandHint() {
+    var left = cfg.fly.button.hand.indexOf("left") === 0;
+    $("flyHandHint").textContent = left ? "left hand" : "right hand";
+  }
+
+  function setLocked(locked) {
+    Array.prototype.forEach.call(document.querySelectorAll(".mod-input"), function (el) {
+      el.disabled = locked;
+    });
+    document.querySelectorAll(".card").forEach(function (card) {
+      card.classList.toggle("locked", locked);
+    });
+    $("btnExport").disabled = locked;
+    $("scriptEditor").disabled = locked;
+    $("btnResetScript").disabled = locked;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Package handling
+   * ------------------------------------------------------------------ */
+
+  function loadPackage(obj, label) {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+      setHint("package.json must be a JSON object", true);
+      return;
+    }
+    pkg = obj;
+    manualScript = null;
+    var name = obj.pcFileName || obj.androidFileName || "package.json";
+    $("pkgChip").textContent = label || name;
+    $("pkgChip").classList.add("on");
+    setLocked(false);
+    setHint("package loaded · " + (obj.customMapSupportVersion != null ? "custom map v" + obj.customMapSupportVersion : "custom map package"), false);
+    if (previewOpen()) refreshPreview();
+  }
+
+  function setHint(text, warn) {
+    var el = $("hint");
+    el.textContent = text;
+    el.classList.toggle("warn", !!warn);
+  }
+
+  function looksLikeLua(s) {
+    return typeof s === "string" && /(\bfunction\s+[A-Za-z_]|\blocal\s+[A-Za-z_]|\-\-)/.test(s);
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Luau generation
+   * ------------------------------------------------------------------ */
+
+  function luaStr(s) {
+    return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+  }
+
+  function luaNum(n) {
+    var v = Number(n);
+    if (!isFinite(v)) return "0";
+    return String(Math.round(v * 1000) / 1000);
+  }
+
+  function heldHelper() {
+    return [
+      "local function held(name)",
+      '    if name == "leftPrimaryButton" then return PlayerInput.leftPrimaryButton end',
+      '    if name == "leftSecondaryButton" then return PlayerInput.leftSecondaryButton end',
+      '    if name == "rightPrimaryButton" then return PlayerInput.rightPrimaryButton end',
+      '    if name == "rightSecondaryButton" then return PlayerInput.rightSecondaryButton end',
+      '    if name == "leftTrigger" then return PlayerInput.leftTrigger > 0.5 end',
+      '    if name == "rightTrigger" then return PlayerInput.rightTrigger > 0.5 end',
+      '    if name == "leftGrip" then return PlayerInput.leftGrip > 0.5 end',
+      '    if name == "rightGrip" then return PlayerInput.rightGrip > 0.5 end',
+      "    return false",
+      "end",
+      ""
+    ];
+  }
+
+  function isLeftHelper() {
+    return [
+      "local function isLeft(name)",
+      '    return string.sub(name, 1, 4) == "left"',
+      "end",
+      ""
+    ];
+  }
+
+  function headForwardHelper() {
+    return [
+      "local function headForward()",
+      "    local f = Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)",
+      "    local flat = Vec3.new(f.x, 0, f.z)",
+      "    if flat:length() < 0.001 then",
+      "        return Vec3.new(0, 0, 1)",
+      "    end",
+      "    return flat:normalize()",
+      "end",
+      ""
+    ];
+  }
+
+  function handForwardHelper() {
+    return [
+      "local function handForward(name)",
+      "    local q",
+      "    local origin",
+      "    if isLeft(name) then",
+      "        q = LocalPlayer.leftHandRotation",
+      "        origin = LocalPlayer.leftHandPosition",
+      "    else",
+      "        q = LocalPlayer.rightHandRotation",
+      "        origin = LocalPlayer.rightHandPosition",
+      "    end",
+      "    local dir = Vec3.rotate(Vec3.new(0, 0, 1), q)",
+      "    if dir:length() < 0.001 then",
+      "        dir = origin - LocalPlayer.bodyPosition",
+      "        if dir:length() < 0.001 then",
+      "            dir = Vec3.new(0, 0, 1)",
+      "        end",
+      "    end",
+      "    return dir:normalize()",
+      "end",
+      ""
+    ];
+  }
+
+  function flyBlock(config) {
+    var mode = config.fly.mode;
+    var button = luaStr(config.fly.button[mode]);
+    var speed = luaNum(config.fly.speed[mode]);
+    var lines = [];
+
+    if (mode === "joystick") {
+      lines.push("local flyActive = false");
+      lines.push("local flyToggleHeld = false");
+      lines.push("");
+      lines.push("local function tickFly()");
+      lines.push("    local down = held(" + button + ")");
+      lines.push("    if down and not flyToggleHeld then");
+      lines.push("        flyActive = not flyActive");
+      lines.push("    end");
+      lines.push("    flyToggleHeld = down");
+      lines.push("    if not flyActive then return end");
+      lines.push("    local fwd = headForward()");
+      lines.push("    local right = Vec3.cross(Vec3.new(0, 1, 0), fwd)");
+      lines.push("    local speed = " + speed);
+      lines.push("    local move = fwd * (PlayerInput.leftYAxis * speed) + right * (PlayerInput.leftXAxis * speed)");
+      lines.push("    move = move + Vec3.new(0, PlayerInput.rightYAxis * speed, 0)");
+      lines.push("    setPlayerVelocity(move)");
+      lines.push("end");
+      lines.push("");
+    } else if (mode === "head") {
+      lines.push("local function tickFly()");
+      lines.push("    if not held(" + button + ") then return end");
+      lines.push("    local dir = Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)");
+      lines.push("    setPlayerVelocity(dir * " + speed + ")");
+      lines.push("end");
+      lines.push("");
+    } else {
+      lines.push("local function tickFly()");
+      lines.push("    if not held(" + button + ") then return end");
+      lines.push("    setPlayerVelocity(handForward(" + button + ") * " + speed + ")");
+      lines.push("end");
+      lines.push("");
+    }
+
+    return lines;
+  }
+
+  function sizeBlock(config) {
+    var button = luaStr(config.size.button);
+    var lines = [];
+
+    lines.push("local sizeScale = 1");
+    lines.push("");
+    lines.push("local function tickSize()");
+    lines.push("    if not held(" + button + ") then return end");
+
+    if (config.size.stick === "auto") {
+      lines.push("    local stick");
+      lines.push("    if isLeft(" + button + ") then");
+      lines.push("        stick = PlayerInput.rightYAxis");
+      lines.push("    else");
+      lines.push("        stick = PlayerInput.leftYAxis");
+      lines.push("    end");
+    } else if (config.size.stick === "left") {
+      lines.push("    local stick = PlayerInput.leftYAxis");
+    } else {
+      lines.push("    local stick = PlayerInput.rightYAxis");
+    }
+
+    lines.push("    if math.abs(stick) < 0.15 then return end");
+    lines.push("    local fps = Room.fps");
+    lines.push('    if type(fps) ~= "number" or fps < 10 then fps = 60 end');
+    lines.push("    sizeScale = math.clamp(sizeScale + stick * 0.1 * (1 / fps) * 2.5, 0.1, 5)");
+    lines.push("    LocalPlayer.scaleMultiplier = sizeScale");
+    lines.push("end");
+    lines.push("");
+    return lines;
+  }
+
+  function boostBlock(config) {
+    return [
+      "local function tickBoost()",
+      "    PlayerSettings.jumpMultiplier = " + luaNum(config.boost.jumpMultiplier),
+      "    PlayerSettings.maxJumpSpeed = " + luaNum(config.boost.maxJumpSpeed),
+      "end",
+      ""
+    ];
+  }
+
+  function buildLua(config) {
+    var active = [];
+    if (config.fly.enabled) active.push("fly/" + config.fly.mode);
+    if (config.size.enabled) active.push("size");
+    if (config.boost.enabled) active.push("boost");
+    if (active.length === 0) return "";
+
+    var mode = config.fly.mode;
+    var lines = [];
+
+    lines.push("-- VStumpers :: client-side module package");
+    lines.push("-- generated " + new Date().toISOString());
+    lines.push("-- modules: " + active.join(", "));
+    lines.push("");
+
+    var needHeld = config.fly.enabled || config.size.enabled;
+    var needIsLeft = (config.fly.enabled && mode === "hand") || (config.size.enabled && config.size.stick === "auto");
+
+    if (needHeld) lines = lines.concat(heldHelper());
+    if (needIsLeft) lines = lines.concat(isLeftHelper());
+    if (config.fly.enabled && mode === "joystick") lines = lines.concat(headForwardHelper());
+    if (config.fly.enabled && mode === "hand") lines = lines.concat(handForwardHelper());
+
+    if (config.fly.enabled) lines = lines.concat(flyBlock(config));
+    if (config.size.enabled) lines = lines.concat(sizeBlock(config));
+    if (config.boost.enabled) lines = lines.concat(boostBlock(config));
+
+    lines.push("local function __vs_tick_modules()");
+    if (config.fly.enabled) lines.push("    tickFly()");
+    if (config.size.enabled) lines.push("    tickSize()");
+    if (config.boost.enabled) lines.push("    tickBoost()");
+    lines.push("end");
+
+    return lines.join("\n") + "\n";
+  }
+
+  function mergeScript(existing, generated) {
+    var hasMapScript = typeof existing === "string" && existing.trim() !== "" && looksLikeLua(existing);
+    if (!generated) {
+      return hasMapScript ? existing : "";
+    }
+    if (!hasMapScript) {
+      return generated + "\nfunction tick()\n    __vs_tick_modules()\nend\n";
+    }
+    var hook;
+    if (/\bfunction\s+tick\s*\(/.test(existing)) {
+      // Keep the map's own tick untouched; rebind the global afterwards.
+      hook = "local __vs_map_tick = tick\n\nfunction tick(dt)\n    __vs_map_tick(dt)\n    __vs_tick_modules()\nend\n";
+    } else {
+      hook = "function tick()\n    __vs_tick_modules()\nend\n";
+    }
+    return existing.replace(/\s*$/, "") + "\n\n" + generated + "\n" + hook;
+  }
+
+  function currentScript() {
+    if (manualScript !== null) return manualScript;
+    var existing = pkg && typeof pkg.customGamemodeScript === "string" ? pkg.customGamemodeScript : "";
+    return mergeScript(existing, buildLua(cfg));
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Export
+   * ------------------------------------------------------------------ */
+
+  function buildPackage() {
+    var out = clone(pkg);
+    out.customGamemodeScript = currentScript();
+    return out;
+  }
+
+  function download(name, text) {
+    var blob = new Blob([text], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }
+
+  function doExport() {
+    if (!pkg) return;
+    download("package_modded.json", JSON.stringify(buildPackage()));
+    setHint("exported package_modded.json", false);
+  }
+
+  function previewOpen() {
+    return !!pkg;
+  }
+
+  function refreshPreview() {
+    var editor = $("scriptEditor");
+    if (!pkg) {
+      editor.value = "";
+      editor.classList.add("hidden");
+      $("editState").classList.add("hidden");
+      return;
+    }
+    editor.classList.remove("hidden");
+    if (manualScript === null) {
+      editor.value = currentScript() || "-- no modules enabled";
+    }
+    updateEditState();
+  }
+
+  function updateEditState() {
+    var edited = manualScript !== null;
+    $("editState").classList.toggle("hidden", !edited);
+    $("btnResetScript").disabled = !pkg;
+  }
+
+  function resetScript() {
+    if (!pkg) return;
+    manualScript = null;
+    refreshPreview();
+    setHint("editor reset to generated luau", false);
+  }
+
+  function bindNumberField(sliderId, numberId) {
+    var slider = $(sliderId);
+    var num = $(numberId);
+    var commit = function () { commitNumber(slider, num); };
+    num.addEventListener("change", commit);
+    num.addEventListener("blur", commit);
+    num.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        commit();
+        num.blur();
+      }
+    });
+    slider.addEventListener("input", function () { num.value = slider.value; });
+  }
+
+  function commitNumber(slider, num) {
+    var min = Number(num.min);
+    var max = Number(num.max);
+    var raw = String(num.value).trim();
+    var value = raw === "" ? Number(slider.value) : Number(raw);
+    if (!isFinite(value)) value = Number(slider.value);
+    value = Math.min(max, Math.max(min, value));
+    num.value = String(value);
+    if (String(slider.value) !== String(value)) {
+      slider.value = String(value);
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Wiring
+   * ------------------------------------------------------------------ */
+
+  function wire() {
+    var editor = $("scriptEditor");
+    editor.addEventListener("input", function () {
+      manualScript = editor.value;
+      updateEditState();
+    });
+    $("btnResetScript").addEventListener("click", resetScript);
+    fillButtons($("flyBtnJoystick"));
+    fillButtons($("flyBtnHead"));
+    fillButtons($("flyBtnHand"));
+    fillButtons($("sizeBtn"));
+    buildSwatches();
+
+    bindNumberField("flySpeedJoystick", "flySpeedJoystickNum");
+    bindNumberField("flySpeedHead", "flySpeedHeadNum");
+    bindNumberField("flySpeedHand", "flySpeedHandNum");
+    bindNumberField("boostJump", "boostJumpNum");
+    bindNumberField("boostMax", "boostMaxNum");
+
+    /* tabs */
+    document.querySelectorAll(".tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        document.querySelectorAll(".tab").forEach(function (t) { t.classList.remove("active"); });
+        tab.classList.add("active");
+        var name = tab.getAttribute("data-tab");
+        $("panel-modules").classList.toggle("hidden", name !== "modules");
+        $("panel-settings").classList.toggle("hidden", name !== "settings");
+      });
+    });
+
+    /* import */
+    $("btnImport").addEventListener("click", function () { $("fileInput").click(); });
+    $("fileInput").addEventListener("change", function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var obj = JSON.parse(String(reader.result));
+          loadPackage(obj, file.name);
+        } catch (err) {
+          setHint("could not parse " + file.name, true);
+        }
+      };
+      reader.onerror = function () { setHint("could not read file", true); };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    /* example */
+    $("btnExample").addEventListener("click", function () {
+      loadPackage(clone(EXAMPLE_PACKAGE), "example package.json");
+    });
+
+    /* export */
+    $("btnExport").addEventListener("click", doExport);
+
+    /* fly */
+    $("flyEnabled").addEventListener("change", function (e) {
+      cfg.fly.enabled = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    document.querySelectorAll('input[name="flyMode"]').forEach(function (r) {
+      r.addEventListener("change", function (e) {
+        if (!e.target.checked) return;
+        cfg.fly.mode = e.target.value;
+        saveSettings();
+        updateModePanels();
+        if (previewOpen()) refreshPreview();
+      });
+    });
+    ["Joystick", "Head", "Hand"].forEach(function (suffix) {
+      var key = suffix.toLowerCase();
+      $("flyBtn" + suffix).addEventListener("change", function (e) {
+        cfg.fly.button[key] = e.target.value;
+        if (key === "hand") updateHandHint();
+        saveSettings();
+        if (previewOpen()) refreshPreview();
+      });
+      $("flySpeed" + suffix).addEventListener("input", function (e) {
+        cfg.fly.speed[key] = Number(e.target.value);
+        saveSettings();
+        if (previewOpen()) refreshPreview();
+      });
+    });
+
+    /* size */
+    $("sizeEnabled").addEventListener("change", function (e) {
+      cfg.size.enabled = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    $("sizeBtn").addEventListener("change", function (e) {
+      cfg.size.button = e.target.value;
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+    $("sizeStick").addEventListener("change", function (e) {
+      cfg.size.stick = e.target.value;
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+
+    /* boost */
+    $("boostEnabled").addEventListener("change", function (e) {
+      cfg.boost.enabled = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    $("boostJump").addEventListener("input", function (e) {
+      cfg.boost.jumpMultiplier = Number(e.target.value);
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+    $("boostMax").addEventListener("input", function (e) {
+      cfg.boost.maxJumpSpeed = Number(e.target.value);
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+
+    /* settings */
+    $("themeColor").addEventListener("input", function (e) {
+      applyTheme(e.target.value);
+      saveSettings();
+    });
+    $("btnReset").addEventListener("click", function () {
+      cfg = clone(DEFAULT_CONFIG);
+      applyTheme(cfg.theme);
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+      setHint("settings reset to defaults", false);
+    });
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Boot
+   * ------------------------------------------------------------------ */
+
+  loadSettings();
+  applyTheme(cfg.theme || DEFAULT_CONFIG.theme);
+  wire();
+  syncUI();
+  setLocked(true);
+  startMatrix();
+})();
+</script>
+</body>
+</html>
