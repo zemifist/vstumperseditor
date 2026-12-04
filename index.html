@@ -670,7 +670,11 @@
               <option value="right">Right stick</option>
             </select>
           </div>
-          <p class="note">Hold the button, push the stick up to grow and down to shrink. With <em>B</em> selected, auto uses the <em>left stick</em>. Hard-limited between 0.1x and 5x.</p>
+          <div class="field">
+            <label for="sizeResetBtn">Reset button</label>
+            <select id="sizeResetBtn" class="mod-input" disabled></select>
+          </div>
+          <p class="note">Hold the button, push the stick up to grow and down to shrink. With <em>B</em> selected, auto uses the <em>left stick</em>. Holding the hold button and the reset button together snaps the scale back to 1x. Hard-limited between 0.1x and 5x.</p>
         </div>
       </article>
 
@@ -697,6 +701,38 @@
             <input type="number" id="boostMaxNum" class="num-edit mod-input" min="6.5" max="50" step="0.5" value="10" disabled />
           </div>
           <p class="note">Writes <em>PlayerSettings.jumpMultiplier</em> and <em>PlayerSettings.maxJumpSpeed</em> on every tick, after the map's own tick runs.</p>
+        </div>
+      </article>
+
+      <article class="card locked" id="cardUnlock">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Unlock All <span class="pill">Slap Battles</span></h2>
+            <p>Lights up every slap in the map's own unlock table.</p>
+          </div>
+          <label class="switch" title="Enable Unlock All">
+            <input type="checkbox" id="unlockEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <p class="note" id="unlockNote">Waiting for a map.</p>
+        </div>
+      </article>
+
+      <article class="card locked" id="cardKnock">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Anti-Knockback <span class="pill">Slap Battles</span></h2>
+            <p>Swallows the launch impulse the map applies when you get hit.</p>
+          </div>
+          <label class="switch" title="Enable Anti-Knockback">
+            <input type="checkbox" id="knockEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <p class="note" id="knockNote">Waiting for a map.</p>
         </div>
       </article>
 
@@ -761,6 +797,38 @@
 
   var THEMES = ["#3dffa2", "#38e8ff", "#ff4fd8", "#ffb03a", "#a97bff", "#ff5470", "#e8f4ff"];
 
+  var MAP_SIGNATURES = {
+    unlockAll: {
+      patterns: [
+        /local\s+slaps\s*=\s*\{/,
+        /local\s+unlockedSlaps\s*=\s*\{\}/,
+        /function\s+refreshUnlocks\s*\(/,
+        /function\s+applyEqBtnVis\s*\(/
+      ],
+      found: "Detected: <em>slaps</em>, <em>unlockedSlaps</em>, <em>refreshUnlocks()</em>, <em>applyEqBtnVis()</em>. No keybind — it fires once on the first tick.",
+      missing: "Not this map — needs <em>slaps</em>, <em>unlockedSlaps</em>, <em>refreshUnlocks()</em> and <em>applyEqBtnVis()</em> in the script."
+    },
+    antiKnockback: {
+      patterns: [
+        /function\s+applyInLaunch\s*\(/,
+        /function\s+receiveLaunch\s*\(/
+      ],
+      found: "Detected: <em>applyInLaunch()</em>, <em>receiveLaunch()</em>. The launch hook is neutralised at load. No keybind.",
+      missing: "Not this map — needs <em>applyInLaunch()</em> and <em>receiveLaunch()</em> in the script."
+    }
+  };
+
+  function detectMapCaps(script) {
+    var text = typeof script === "string" ? script : "";
+    var out = {};
+    Object.keys(MAP_SIGNATURES).forEach(function (key) {
+      out[key] = !!text && MAP_SIGNATURES[key].patterns.every(function (re) {
+        return re.test(text);
+      });
+    });
+    return out;
+  }
+
   var DEFAULT_CONFIG = {
     theme: "#3dffa2",
     fly: {
@@ -776,12 +844,17 @@
     size: {
       enabled: false,
       button: "rightSecondaryButton",
-      stick: "auto"
+      stick: "auto",
+      reset: "leftSecondaryButton"
     },
     boost: {
       enabled: false,
       jumpMultiplier: 2,
       maxJumpSpeed: 10
+    },
+    map: {
+      unlockAll: false,
+      antiKnockback: false
     }
   };
 
@@ -824,6 +897,7 @@
   var cfg = clone(DEFAULT_CONFIG);
   var pkg = null;
   var manualScript = null;
+  var mapCaps = { unlockAll: false, antiKnockback: false };
   var themeRgb = { r: 61, g: 255, b: 162 };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -984,6 +1058,7 @@
     $("sizeEnabled").checked = cfg.size.enabled;
     $("sizeBtn").value = cfg.size.button;
     $("sizeStick").value = cfg.size.stick;
+    $("sizeResetBtn").value = cfg.size.reset;
 
     $("boostEnabled").checked = cfg.boost.enabled;
     $("boostJump").value = cfg.boost.jumpMultiplier;
@@ -999,6 +1074,28 @@
       card.classList.toggle("enabled", !!(toggle && toggle.checked));
       card.classList.toggle("open", on);
     });
+
+    applyCapsUI();
+  }
+
+  function applyCapsUI() {
+    bindCap("unlockAll", "unlockEnabled", "cardUnlock", "unlockNote");
+    bindCap("antiKnockback", "knockEnabled", "cardKnock", "knockNote");
+  }
+
+  function bindCap(cap, inputId, cardId, noteId) {
+    var input = $(inputId);
+    var card = $(cardId);
+    var note = $(noteId);
+    var sig = MAP_SIGNATURES[cap];
+    var capable = !!mapCaps[cap];
+    if (!capable) cfg.map[cap] = false;
+    input.checked = !!cfg.map[cap];
+    input.disabled = !pkg || !capable;
+    card.classList.toggle("locked", !pkg || !capable);
+    card.classList.toggle("enabled", input.checked);
+    card.classList.toggle("open", input.checked && capable);
+    note.innerHTML = capable ? sig.found : sig.missing;
   }
 
   function updateModePanels() {
@@ -1035,10 +1132,12 @@
     }
     pkg = obj;
     manualScript = null;
+    mapCaps = detectMapCaps(obj.customGamemodeScript);
     var name = obj.pcFileName || obj.androidFileName || "package.json";
     $("pkgChip").textContent = label || name;
     $("pkgChip").classList.add("on");
     setLocked(false);
+    applyCapsUI();
     setHint("package loaded · " + (obj.customMapSupportVersion != null ? "custom map v" + obj.customMapSupportVersion : "custom map package"), false);
     if (previewOpen()) refreshPreview();
   }
@@ -1180,8 +1279,18 @@
     var lines = [];
 
     lines.push("local sizeScale = 1");
+    lines.push("local sizeResetHeld = false");
     lines.push("");
     lines.push("local function tickSize()");
+    lines.push("    if held(" + button + ") and held(" + luaStr(config.size.reset) + ") then");
+    lines.push("        if not sizeResetHeld then");
+    lines.push("            sizeResetHeld = true");
+    lines.push("            sizeScale = 1");
+    lines.push("            LocalPlayer.scaleMultiplier = 1");
+    lines.push("        end");
+    lines.push("    else");
+    lines.push("        sizeResetHeld = false");
+    lines.push("    end");
     lines.push("    if not held(" + button + ") then return end");
 
     if (config.size.stick === "auto") {
@@ -1200,7 +1309,7 @@
     lines.push("    if math.abs(stick) < 0.15 then return end");
     lines.push("    local fps = Room.fps");
     lines.push('    if type(fps) ~= "number" or fps < 10 then fps = 60 end');
-    lines.push("    sizeScale = math.clamp(sizeScale + stick * 0.1 * (1 / fps) * 2.5, 0.1, 5)");
+    lines.push("    sizeScale = math.clamp(sizeScale + stick * (1 / fps) * 2.5, 0.1, 5)");
     lines.push("    LocalPlayer.scaleMultiplier = sizeScale");
     lines.push("end");
     lines.push("");
@@ -1217,11 +1326,47 @@
     ];
   }
 
+  function unlockAllBlock() {
+    return [
+      "local __vs_unlockDone = false",
+      "",
+      "local function tickUnlockAll()",
+      "    if __vs_unlockDone then return end",
+      "    __vs_unlockDone = pcall(function()",
+      "        for i = 1, #slaps do",
+      "            if not slaps[i].retired then",
+      "                unlockedSlaps[i] = true",
+      "            end",
+      "        end",
+      "        applyEqBtnVis()",
+      "        updateSlapsText()",
+      "    end)",
+      "end",
+      ""
+    ];
+  }
+
+  function antiKnockbackBlock() {
+    return [
+      "-- map launch hook neutralised: hits no longer push the local player",
+      "applyInLaunch = function(launch)",
+      "    return false",
+      "end",
+      ""
+    ];
+  }
+
   function buildLua(config) {
+    var caps = mapCaps;
+    var unlockOn = !!config.map.unlockAll && caps.unlockAll;
+    var knockOn = !!config.map.antiKnockback && caps.antiKnockback;
+
     var active = [];
     if (config.fly.enabled) active.push("fly/" + config.fly.mode);
     if (config.size.enabled) active.push("size");
     if (config.boost.enabled) active.push("boost");
+    if (unlockOn) active.push("unlock-all");
+    if (knockOn) active.push("anti-knockback");
     if (active.length === 0) return "";
 
     var mode = config.fly.mode;
@@ -1243,11 +1388,14 @@
     if (config.fly.enabled) lines = lines.concat(flyBlock(config));
     if (config.size.enabled) lines = lines.concat(sizeBlock(config));
     if (config.boost.enabled) lines = lines.concat(boostBlock(config));
+    if (unlockOn) lines = lines.concat(unlockAllBlock());
+    if (knockOn) lines = lines.concat(antiKnockbackBlock());
 
     lines.push("local function __vs_tick_modules()");
     if (config.fly.enabled) lines.push("    tickFly()");
     if (config.size.enabled) lines.push("    tickSize()");
     if (config.boost.enabled) lines.push("    tickBoost()");
+    if (unlockOn) lines.push("    tickUnlockAll()");
     lines.push("end");
 
     return lines.join("\n") + "\n";
@@ -1396,6 +1544,7 @@
     fillButtons($("flyBtnHead"));
     fillButtons($("flyBtnHand"));
     fillButtons($("sizeBtn"));
+    fillButtons($("sizeResetBtn"));
     buildSwatches();
 
     bindNumberField("flySpeedJoystick", "flySpeedJoystickNum");
@@ -1490,6 +1639,11 @@
       saveSettings();
       if (previewOpen()) refreshPreview();
     });
+    $("sizeResetBtn").addEventListener("change", function (e) {
+      cfg.size.reset = e.target.value;
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
 
     /* boost */
     $("boostEnabled").addEventListener("change", function (e) {
@@ -1506,6 +1660,21 @@
     $("boostMax").addEventListener("input", function (e) {
       cfg.boost.maxJumpSpeed = Number(e.target.value);
       saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+
+    $("unlockEnabled").addEventListener("change", function (e) {
+      if (!mapCaps.unlockAll) { e.target.checked = false; return; }
+      cfg.map.unlockAll = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    $("knockEnabled").addEventListener("change", function (e) {
+      if (!mapCaps.antiKnockback) { e.target.checked = false; return; }
+      cfg.map.antiKnockback = e.target.checked;
+      saveSettings();
+      syncUI();
       if (previewOpen()) refreshPreview();
     });
 
