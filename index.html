@@ -753,6 +753,31 @@
         </div>
       </article>
 
+      <article class="card locked" id="cardSlapAura">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>Slap Aura <span class="pill">Slap Battles</span></h2>
+            <p>Hold a button and the equipped slap swings at everyone around you.</p>
+          </div>
+          <label class="switch" title="Enable Slap Aura">
+            <input type="checkbox" id="auraEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <div class="field">
+            <label for="auraBtn">Hold button</label>
+            <select id="auraBtn" class="mod-input" disabled></select>
+          </div>
+          <div class="field">
+            <label for="auraRadius">Radius</label>
+            <input type="range" id="auraRadius" min="3" max="20" step="1" value="12" class="mod-input" disabled />
+            <input type="number" id="auraRadiusNum" class="num-edit mod-input" min="3" max="20" step="1" value="12" disabled />
+          </div>
+          <p class="note" id="auraNote">Waiting for a map.</p>
+        </div>
+      </article>
+
     </div>
 
     <div class="exportbox">
@@ -842,6 +867,16 @@
       ],
       found: "Detected: <em>abilCharge</em>, <em>ability2Charge</em>, <em>chargeAbil()</em>, <em>fireAbil()</em>. Both bars are pinned full every tick. No keybind.",
       missing: "Not this map — needs <em>abilCharge</em>, <em>ability2Charge</em>, <em>chargeAbil()</em> and <em>fireAbil()</em> in the script."
+    },
+    slapAura: {
+      patterns: [
+        /function\s+trySlap\s*\(/,
+        /function\s+updateSlapContact\s*\(/,
+        /function\s+getHitboxPos\s*\(/,
+        /local\s+slapArmed\s*=/
+      ],
+      found: "Detected: <em>trySlap()</em>, <em>updateSlapContact()</em>, <em>getHitboxPos()</em>, <em>slapArmed</em>. Hold to arm the glove and hammer every nearby player. No keybind beyond the hold button.",
+      missing: "Not this map — needs <em>trySlap()</em>, <em>updateSlapContact()</em>, <em>getHitboxPos()</em> and <em>slapArmed</em> in the script."
     }
   };
 
@@ -882,7 +917,12 @@
     map: {
       unlockAll: false,
       antiKnockback: false,
-      noCooldown: false
+      noCooldown: false,
+      slapAura: false
+    },
+    slapAura: {
+      button: "leftGrip",
+      radius: 12
     }
   };
 
@@ -925,7 +965,7 @@
   var cfg = clone(DEFAULT_CONFIG);
   var pkg = null;
   var manualScript = null;
-  var mapCaps = { unlockAll: false, antiKnockback: false, noCooldown: false };
+  var mapCaps = { unlockAll: false, antiKnockback: false, noCooldown: false, slapAura: false };
   var themeRgb = { r: 61, g: 255, b: 162 };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1094,6 +1134,10 @@
     $("boostJumpNum").value = cfg.boost.jumpMultiplier;
     $("boostMaxNum").value = cfg.boost.maxJumpSpeed;
 
+    $("auraBtn").value = cfg.slapAura.button;
+    $("auraRadius").value = cfg.slapAura.radius;
+    $("auraRadiusNum").value = cfg.slapAura.radius;
+
     syncAllRangeFills();
 
     document.querySelectorAll(".card").forEach(function (card) {
@@ -1110,6 +1154,7 @@
     bindCap("unlockAll", "unlockEnabled", "cardUnlock", "unlockNote");
     bindCap("antiKnockback", "knockEnabled", "cardKnock", "knockNote");
     bindCap("noCooldown", "cooldownEnabled", "cardNoCooldown", "cooldownNote");
+    bindCap("slapAura", "auraEnabled", "cardSlapAura", "auraNote");
   }
 
   function bindCap(cap, inputId, cardId, noteId) {
@@ -1447,11 +1492,71 @@
 
 
 
+  function slapAuraBlock(config) {
+    var button = luaStr(config.slapAura.button);
+    var radius = luaNum(config.slapAura.radius);
+    return [
+      "local __vs_auraNext = {}",
+      "local __vs_auraWasArmed = nil",
+      "",
+      "local function __vs_auraRestore()",
+      "    if __vs_auraWasArmed == nil then return end",
+      "    pcall(function() setSlapArmed(__vs_auraWasArmed) end)",
+      "    __vs_auraWasArmed = nil",
+      "end",
+      "",
+      "local function tickSlapAura()",
+      "    if not held(" + button + ") then",
+      "        __vs_auraRestore()",
+      "        return",
+      "    end",
+      "    if sceneReady ~= true then return end",
+      "    if type(slaps) ~= \"table\" or type(eqIndex) ~= \"number\" then return end",
+      "    local slap = slaps[eqIndex]",
+      "    if type(slap) ~= \"table\" then return end",
+      "    -- The map only keeps a live hand clone while a slap is equipped; no clone",
+      "    -- means nothing visible in hand to swing.",
+      "    if getHitboxPos(LocalPlayer.playerID) == nil then",
+      "        __vs_auraRestore()",
+      "        return",
+      "    end",
+      "    if not isPlrInZone(LocalPlayer) then return end",
+      "    -- Arm the glove so it is visibly out, then put it back the way it was.",
+      "    if __vs_auraWasArmed == nil then __vs_auraWasArmed = slapArmed end",
+      "    if not slapArmed then setSlapArmed(true) end",
+      "    local base = LocalPlayer.bodyPosition",
+      "    if type(base) ~= \"table\" then return end",
+      "    for i = 1, #Players do",
+      "        local target = Players[i]",
+      "        if target and target.playerID ~= LocalPlayer.playerID then",
+      "            local id = target.playerID",
+      "            if elapsedTime >= (__vs_auraNext[id] or 0) then",
+      "                local at = target.bodyPosition",
+      "                if type(at) == \"table\" then",
+      "                    local dx = at.x - base.x",
+      "                    local dz = at.z - base.z",
+      "                    if math.sqrt(dx * dx + dz * dz) <= " + radius + " then",
+      "                        __vs_auraNext[id] = elapsedTime + 0.35",
+      "                        -- trySlap stamps a 1 s global gate; clear it per target",
+      "                        -- so every player in range eats the hit on this frame.",
+      "                        slapReadyTime = 0",
+      "                        trySlap(target)",
+      "                    end",
+      "                end",
+      "            end",
+      "        end",
+      "    end",
+      "end",
+      ""
+    ];
+  }
+
   function buildLua(config) {
     var caps = mapCaps;
     var unlockOn = !!config.map.unlockAll && caps.unlockAll;
     var knockOn = !!config.map.antiKnockback && caps.antiKnockback;
     var cooldownOn = !!config.map.noCooldown && caps.noCooldown;
+    var auraOn = !!config.map.slapAura && caps.slapAura;
 
     var active = [];
     if (config.fly.enabled) active.push("fly/" + config.fly.mode);
@@ -1460,6 +1565,7 @@
     if (unlockOn) active.push("unlock-all");
     if (knockOn) active.push("anti-knockback");
     if (cooldownOn) active.push("no-cooldown");
+    if (auraOn) active.push("slap-aura");
     if (active.length === 0) return "";
 
     var mode = config.fly.mode;
@@ -1470,7 +1576,7 @@
     lines.push("-- modules: " + active.join(", "));
     lines.push("");
 
-    var needHeld = config.fly.enabled || config.size.enabled;
+    var needHeld = config.fly.enabled || config.size.enabled || config.map.slapAura;
     var needIsLeft = (config.fly.enabled && mode === "hand") || (config.size.enabled && config.size.stick === "auto");
 
     if (needHeld) lines = lines.concat(heldHelper());
@@ -1484,6 +1590,7 @@
     if (unlockOn) lines = lines.concat(unlockAllBlock());
     if (knockOn) lines = lines.concat(antiKnockbackBlock());
     if (cooldownOn) lines = lines.concat(noCooldownBlock());
+    if (auraOn) lines = lines.concat(slapAuraBlock(config));
 
     lines.push("local function __vs_tick_modules()");
     if (config.fly.enabled) lines.push("    pcall(tickFly)");
@@ -1491,6 +1598,7 @@
     if (config.boost.enabled) lines.push("    pcall(tickBoost)");
     if (unlockOn) lines.push("    pcall(tickUnlockAll)");
     if (cooldownOn) lines.push("    pcall(tickNoCooldown)");
+    if (auraOn) lines.push("    pcall(tickSlapAura)");
     lines.push("end");
 
     // Scope the whole module body inside its own function frame: the map chunk
@@ -1652,6 +1760,7 @@
     fillButtons($("flyBtnHand"));
     fillButtons($("sizeBtn"));
     fillButtons($("sizeResetBtn"));
+    fillButtons($("auraBtn"));
     buildSwatches();
 
     bindNumberField("flySpeedJoystick", "flySpeedJoystickNum");
@@ -1659,6 +1768,7 @@
     bindNumberField("flySpeedHand", "flySpeedHandNum");
     bindNumberField("boostJump", "boostJumpNum");
     bindNumberField("boostMax", "boostMaxNum");
+    bindNumberField("auraRadius", "auraRadiusNum");
 
     /* tabs */
     document.querySelectorAll(".tab").forEach(function (tab) {
@@ -1789,6 +1899,25 @@
       cfg.map.noCooldown = e.target.checked;
       saveSettings();
       syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+
+    /* slap aura */
+    $("auraEnabled").addEventListener("change", function (e) {
+      if (!mapCaps.slapAura) { e.target.checked = false; return; }
+      cfg.map.slapAura = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    $("auraBtn").addEventListener("change", function (e) {
+      cfg.slapAura.button = e.target.value;
+      saveSettings();
+      if (previewOpen()) refreshPreview();
+    });
+    $("auraRadius").addEventListener("input", function (e) {
+      cfg.slapAura.radius = Number(e.target.value);
+      saveSettings();
       if (previewOpen()) refreshPreview();
     });
 
