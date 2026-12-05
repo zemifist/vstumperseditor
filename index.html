@@ -1625,12 +1625,18 @@
       return generated + "\nfunction tick()\n    __vsTick()\nend\n";
     }
     var hook;
-    if (/\bfunction\s+tick\s*\(/.test(existing)) {
-      // Keep the map's own tick untouched; rebind the global afterwards.
-      hook = "local __vs_map_tick = tick\n\nfunction tick(dt)\n    __vs_map_tick(dt)\n    __vsTick()\nend\n";
-    } else {
-      hook = "function tick()\n    __vsTick()\nend\n";
+    var m = /^function\s+tick\s*(\([^)]*\))/m.exec(existing);
+    if (m) {
+      // Keep the map's own tick body; rename its declaration so the hooked
+      // global tick can run it and then the module. Never emit a second
+      // `function tick` — some maps (stillwater) use the no-arg form.
+      var sig = m[1];
+      var renamed = existing.replace(m[0], "function __vs_orig_tick" + sig);
+      var callSig = sig === "()" ? "()" : sig;
+      hook = "function tick" + sig + "\n    __vs_orig_tick" + callSig + "\n    __vsTick()\nend\n";
+      return renamed + "\n\n" + generated + "\n" + hook;
     }
+    hook = "function tick()\n    __vsTick()\nend\n";
     return existing.replace(/\s*$/, "") + "\n\n" + generated + "\n" + hook;
   }
 
