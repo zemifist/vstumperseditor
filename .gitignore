@@ -1,0 +1,6 @@
+# only the deployed copy and the sync tooling are versioned
+*
+!index.html
+!sync.cmd
+!watch.ps1
+!.gitignore

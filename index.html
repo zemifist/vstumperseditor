@@ -131,8 +131,8 @@
     border-radius:14px;
     background:var(--panel);
     box-shadow:var(--glass-edge);
-    backdrop-filter:blur(18px) saturate(140%);
-    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
   }
   .btn{
     appearance:none;
@@ -199,8 +199,8 @@
     border-radius:16px;
     background:linear-gradient(180deg, var(--panel-2), var(--panel));
     box-shadow:var(--glass-edge);
-    backdrop-filter:blur(18px) saturate(140%);
-    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
     overflow:hidden;
     transition:border-color .2s ease, opacity .2s ease, box-shadow .2s ease;
   }
@@ -450,8 +450,9 @@
     padding:16px 18px;
     background:var(--panel);
     box-shadow:var(--glass-edge);
-    backdrop-filter:blur(16px) saturate(140%);
-    -webkit-backdrop-filter:blur(16px) saturate(140%);
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
+  }
   }
   .exportbox h3{
     margin:0 0 6px;
@@ -485,8 +486,8 @@
     border-radius:10px;
     padding:12px 14px;
     background:rgba(0,0,0,.22);
-    backdrop-filter:blur(10px);
-    -webkit-backdrop-filter:blur(10px);
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
     font-family:inherit;
     font-size:11.5px;
     line-height:1.55;
@@ -506,8 +507,8 @@
     padding:18px;
     background:linear-gradient(180deg, var(--panel-2), var(--panel));
     box-shadow:var(--glass-edge);
-    backdrop-filter:blur(18px) saturate(140%);
-    -webkit-backdrop-filter:blur(18px) saturate(140%);
+    backdrop-filter:blur(14px) saturate(140%);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);
   }
   .setting-card h2{
     margin:0 0 4px;
@@ -615,7 +616,7 @@
               <input type="range" id="flySpeedJoystick" min="10" max="50" step="1" value="20" class="mod-input" disabled />
               <input type="number" id="flySpeedJoystickNum" class="num-edit mod-input" min="10" max="50" step="1" value="20" disabled />
             </div>
-            <p class="note">Press the button to toggle fly on or off. Left stick strafes relative to <em>head yaw</em>, right stick goes up and down.</p>
+            <p class="note">Hold the button ~0.3 s to toggle fly on or off. Left stick strafes relative to <em>head yaw</em>, right stick goes up and down. Fly only pushes when a stick is actually moved, so an idle toggle never freezes your gravity.</p>
           </div>
 
           <div class="mode-panel" data-mode="head">
@@ -736,6 +737,22 @@
         </div>
       </article>
 
+      <article class="card locked" id="cardNoCooldown">
+        <div class="card-head">
+          <div class="card-title">
+            <h2>No Ability Cooldown <span class="pill">Slap Battles</span></h2>
+            <p>Pins both ability charge bars full so every trigger pull fires.</p>
+          </div>
+          <label class="switch" title="Enable No Ability Cooldown">
+            <input type="checkbox" id="cooldownEnabled" class="mod-input" disabled />
+            <span class="track"><span class="knob"></span></span>
+          </label>
+        </div>
+        <div class="card-body">
+          <p class="note" id="cooldownNote">Waiting for a map.</p>
+        </div>
+      </article>
+
     </div>
 
     <div class="exportbox">
@@ -815,6 +832,16 @@
       ],
       found: "Detected: <em>applyInLaunch()</em>, <em>receiveLaunch()</em>. The launch hook is neutralised at load. No keybind.",
       missing: "Not this map — needs <em>applyInLaunch()</em> and <em>receiveLaunch()</em> in the script."
+    },
+    noCooldown: {
+      patterns: [
+        /local\s+abilCharge\s*=\s*\{\}/,
+        /local\s+ability2Charge\s*=\s*\{\}/,
+        /function\s+chargeAbil\s*\(/,
+        /function\s+fireAbil\s*\(/
+      ],
+      found: "Detected: <em>abilCharge</em>, <em>ability2Charge</em>, <em>chargeAbil()</em>, <em>fireAbil()</em>. Both bars are pinned full every tick. No keybind.",
+      missing: "Not this map — needs <em>abilCharge</em>, <em>ability2Charge</em>, <em>chargeAbil()</em> and <em>fireAbil()</em> in the script."
     }
   };
 
@@ -854,7 +881,8 @@
     },
     map: {
       unlockAll: false,
-      antiKnockback: false
+      antiKnockback: false,
+      noCooldown: false
     }
   };
 
@@ -897,7 +925,7 @@
   var cfg = clone(DEFAULT_CONFIG);
   var pkg = null;
   var manualScript = null;
-  var mapCaps = { unlockAll: false, antiKnockback: false };
+  var mapCaps = { unlockAll: false, antiKnockback: false, noCooldown: false };
   var themeRgb = { r: 61, g: 255, b: 162 };
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1081,6 +1109,7 @@
   function applyCapsUI() {
     bindCap("unlockAll", "unlockEnabled", "cardUnlock", "unlockNote");
     bindCap("antiKnockback", "knockEnabled", "cardKnock", "knockNote");
+    bindCap("noCooldown", "cooldownEnabled", "cardNoCooldown", "cooldownNote");
   }
 
   function bindCap(cap, inputId, cardId, noteId) {
@@ -1169,15 +1198,9 @@
   function heldHelper() {
     return [
       "local function held(name)",
-      '    if name == "leftPrimaryButton" then return PlayerInput.leftPrimaryButton end',
-      '    if name == "leftSecondaryButton" then return PlayerInput.leftSecondaryButton end',
-      '    if name == "rightPrimaryButton" then return PlayerInput.rightPrimaryButton end',
-      '    if name == "rightSecondaryButton" then return PlayerInput.rightSecondaryButton end',
-      '    if name == "leftTrigger" then return PlayerInput.leftTrigger > 0.5 end',
-      '    if name == "rightTrigger" then return PlayerInput.rightTrigger > 0.5 end',
-      '    if name == "leftGrip" then return PlayerInput.leftGrip > 0.5 end',
-      '    if name == "rightGrip" then return PlayerInput.rightGrip > 0.5 end',
-      "    return false",
+      "    local v = PlayerInput[name]",
+      "    if type(v) == \"number\" then return v > 0.5 end",
+      "    return v == true",
       "end",
       ""
     ];
@@ -1192,15 +1215,45 @@
     ];
   }
 
-  function headForwardHelper() {
+  function inputHelpers() {
     return [
-      "local function headForward()",
-      "    local f = Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)",
-      "    local flat = Vec3.new(f.x, 0, f.z)",
-      "    if flat:length() < 0.001 then",
-      "        return Vec3.new(0, 0, 1)",
-      "    end",
-      "    return flat:normalize()",
+      "local __VS_STICK_DEAD = 0.15",
+      "",
+      "local function __vsNum(v)",
+      "    if type(v) == \"number\" and v == v then return v end",
+      "    return 0",
+      "end",
+      "",
+      "local function __vsClamp(v, lo, hi)",
+      "    if v < lo then return lo end",
+      "    if v > hi then return hi end",
+      "    return v",
+      "end",
+      "",
+      "local function __vsAxis(side)",
+      "    local x = __vsClamp(__vsNum(PlayerInput[side .. \"XAxis\"]), -1, 1)",
+      "    local y = __vsClamp(__vsNum(PlayerInput[side .. \"YAxis\"]), -1, 1)",
+      "    return x, y",
+      "end",
+      "",
+      "local function __vsDead(v)",
+      "    if math.abs(v) < __VS_STICK_DEAD then return 0 end",
+      "    return v",
+      "end",
+      "",
+      "local function __vsForward()",
+      "    local ok, f = pcall(function()",
+      "        return Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)",
+      "    end)",
+      "    if not ok or type(f) ~= \"table\" then return Vec3.new(0, 0, 1) end",
+      "    local x, z = __vsNum(f.x), __vsNum(f.z)",
+      "    local len = math.sqrt(x * x + z * z)",
+      "    if len < 0.001 then return Vec3.new(0, 0, 1) end",
+      "    return Vec3.new(x / len, 0, z / len)",
+      "end",
+      "",
+      "local function __vsRight(fwd)",
+      "    return Vec3.cross(Vec3.new(0, 1, 0), fwd)",
       "end",
       ""
     ];
@@ -1239,34 +1292,54 @@
 
     if (mode === "joystick") {
       lines.push("local flyActive = false");
-      lines.push("local flyToggleHeld = false");
+      lines.push("local flyHoldFrames = 0");
+      lines.push("local FLY_TOGGLE_FRAMES = 20");
+      lines.push("local FLY_SPEED = " + speed);
       lines.push("");
       lines.push("local function tickFly()");
-      lines.push("    local down = held(" + button + ")");
-      lines.push("    if down and not flyToggleHeld then");
-      lines.push("        flyActive = not flyActive");
+      lines.push("    -- Hold to toggle: a slap tap is 1-3 frames, a deliberate hold is ~20.");
+      lines.push("    if held(" + button + ") then");
+      lines.push("        flyHoldFrames = flyHoldFrames + 1");
+      lines.push("        if flyHoldFrames == FLY_TOGGLE_FRAMES then");
+      lines.push("            flyActive = not flyActive");
+      lines.push("        end");
+      lines.push("    else");
+      lines.push("        flyHoldFrames = 0");
       lines.push("    end");
-      lines.push("    flyToggleHeld = down");
       lines.push("    if not flyActive then return end");
-      lines.push("    local fwd = headForward()");
-      lines.push("    local right = Vec3.cross(Vec3.new(0, 1, 0), fwd)");
-      lines.push("    local speed = " + speed);
-      lines.push("    local move = fwd * (PlayerInput.leftYAxis * speed) + right * (PlayerInput.leftXAxis * speed)");
-      lines.push("    move = move + Vec3.new(0, PlayerInput.rightYAxis * speed, 0)");
-      lines.push("    setPlayerVelocity(move)");
+      lines.push("");
+      lines.push("    local sx, sy = __vsAxis(\"left\")");
+      lines.push("    local _, lift = __vsAxis(\"right\")");
+      lines.push("    sx, sy, lift = __vsDead(sx), __vsDead(sy), __vsDead(lift)");
+      lines.push("    if sx == 0 and sy == 0 and lift == 0 then return end");
+      lines.push("");
+      lines.push("    local fwd = __vsForward()");
+      lines.push("    local right = __vsRight(fwd)");
+      lines.push("    local vx = (fwd.x * sy + right.x * sx) * FLY_SPEED");
+      lines.push("    local vy = lift * FLY_SPEED");
+      lines.push("    local vz = (fwd.z * sy + right.z * sx) * FLY_SPEED");
+      lines.push("    if vx ~= vx or vy ~= vy or vz ~= vz then return end");
+      lines.push("    setPlayerVelocity(Vec3.new(vx, vy, vz))");
       lines.push("end");
       lines.push("");
     } else if (mode === "head") {
       lines.push("local function tickFly()");
       lines.push("    if not held(" + button + ") then return end");
-      lines.push("    local dir = Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)");
-      lines.push("    setPlayerVelocity(dir * " + speed + ")");
+      lines.push("    local d = Vec3.rotate(Vec3.new(0, 0, 1), LocalPlayer.headRotation)");
+      lines.push("    if type(d) ~= \"table\" then return end");
+      lines.push("    local dx, dy, dz = __vsNum(d.x), __vsNum(d.y), __vsNum(d.z)");
+      lines.push("    local len = math.sqrt(dx * dx + dy * dy + dz * dz)");
+      lines.push("    if len < 0.001 then return end");
+      lines.push("    local s = " + speed + " / len");
+      lines.push("    setPlayerVelocity(Vec3.new(dx * s, dy * s, dz * s))");
       lines.push("end");
       lines.push("");
     } else {
       lines.push("local function tickFly()");
       lines.push("    if not held(" + button + ") then return end");
-      lines.push("    setPlayerVelocity(handForward(" + button + ") * " + speed + ")");
+      lines.push("    local d = handForward(" + button + ")");
+      lines.push("    if type(d) ~= \"table\" then return end");
+      lines.push("    setPlayerVelocity(Vec3.new(__vsNum(d.x) * " + speed + ", __vsNum(d.y) * " + speed + ", __vsNum(d.z) * " + speed + "))");
       lines.push("end");
       lines.push("");
     }
@@ -1294,20 +1367,17 @@
     lines.push("    if not held(" + button + ") then return end");
 
     if (config.size.stick === "auto") {
-      lines.push("    local stick");
-      lines.push("    if isLeft(" + button + ") then");
-      lines.push("        stick = PlayerInput.rightYAxis");
-      lines.push("    else");
-      lines.push("        stick = PlayerInput.leftYAxis");
-      lines.push("    end");
+      lines.push("    local side = isLeft(" + button + ") and \"right\" or \"left\"");
+      lines.push("    local _, stick = __vsAxis(side)");
     } else if (config.size.stick === "left") {
-      lines.push("    local stick = PlayerInput.leftYAxis");
+      lines.push("    local _, stick = __vsAxis(\"left\")");
     } else {
-      lines.push("    local stick = PlayerInput.rightYAxis");
+      lines.push("    local _, stick = __vsAxis(\"right\")");
     }
 
-    lines.push("    if math.abs(stick) < 0.15 then return end");
-    lines.push("    local fps = Room.fps");
+    lines.push("    stick = __vsDead(stick)");
+    lines.push("    if stick == 0 then return end");
+    lines.push("    local fps = Room and Room.fps");
     lines.push('    if type(fps) ~= "number" or fps < 10 then fps = 60 end');
     lines.push("    sizeScale = math.clamp(sizeScale + stick * (1 / fps) * 2.5, 0.1, 5)");
     lines.push("    LocalPlayer.scaleMultiplier = sizeScale");
@@ -1356,10 +1426,32 @@
     ];
   }
 
+  function noCooldownBlock() {
+    return [
+      "local function tickNoCooldown()",
+      "    -- Both bars live in the map's own charge tables; fireAbil only gates on",
+      "    -- charge >= cooldown, so pinning the entry above any cd unlocks it.",
+      "    if type(abilCharge) ~= \"table\" or type(ability2Charge) ~= \"table\" then return end",
+      "    local index = eqIndex",
+      "    if type(index) ~= \"number\" then return end",
+      "    abilCharge[index] = 9999",
+      "    ability2Charge[index] = 9999",
+      "    -- Internal gates that run outside the charge tables.",
+      "    if type(enc) == \"table\" then enc.readyAt = 0 end",
+      "    glitchNextHop = 0",
+      "    bombPlantReadyTime = 0",
+      "end",
+      ""
+    ];
+  }
+
+
+
   function buildLua(config) {
     var caps = mapCaps;
     var unlockOn = !!config.map.unlockAll && caps.unlockAll;
     var knockOn = !!config.map.antiKnockback && caps.antiKnockback;
+    var cooldownOn = !!config.map.noCooldown && caps.noCooldown;
 
     var active = [];
     if (config.fly.enabled) active.push("fly/" + config.fly.mode);
@@ -1367,12 +1459,13 @@
     if (config.boost.enabled) active.push("boost");
     if (unlockOn) active.push("unlock-all");
     if (knockOn) active.push("anti-knockback");
+    if (cooldownOn) active.push("no-cooldown");
     if (active.length === 0) return "";
 
     var mode = config.fly.mode;
     var lines = [];
 
-    lines.push("-- VStumpers :: client-side module package");
+    lines.push("-- VStumpers");
     lines.push("-- generated " + new Date().toISOString());
     lines.push("-- modules: " + active.join(", "));
     lines.push("");
@@ -1382,7 +1475,7 @@
 
     if (needHeld) lines = lines.concat(heldHelper());
     if (needIsLeft) lines = lines.concat(isLeftHelper());
-    if (config.fly.enabled && mode === "joystick") lines = lines.concat(headForwardHelper());
+    if (config.fly.enabled || config.size.enabled) lines = lines.concat(inputHelpers());
     if (config.fly.enabled && mode === "hand") lines = lines.concat(handForwardHelper());
 
     if (config.fly.enabled) lines = lines.concat(flyBlock(config));
@@ -1390,15 +1483,29 @@
     if (config.boost.enabled) lines = lines.concat(boostBlock(config));
     if (unlockOn) lines = lines.concat(unlockAllBlock());
     if (knockOn) lines = lines.concat(antiKnockbackBlock());
+    if (cooldownOn) lines = lines.concat(noCooldownBlock());
 
     lines.push("local function __vs_tick_modules()");
-    if (config.fly.enabled) lines.push("    tickFly()");
-    if (config.size.enabled) lines.push("    tickSize()");
-    if (config.boost.enabled) lines.push("    tickBoost()");
-    if (unlockOn) lines.push("    tickUnlockAll()");
+    if (config.fly.enabled) lines.push("    pcall(tickFly)");
+    if (config.size.enabled) lines.push("    pcall(tickSize)");
+    if (config.boost.enabled) lines.push("    pcall(tickBoost)");
+    if (unlockOn) lines.push("    pcall(tickUnlockAll)");
+    if (cooldownOn) lines.push("    pcall(tickNoCooldown)");
     lines.push("end");
 
-    return lines.join("\n") + "\n";
+    // Scope the whole module body inside its own function frame: the map chunk
+    // already carries a large top-level local count, and Luau caps registers per function.
+    var header = lines.splice(0, 4);
+    var out = header;
+    out.push("__vsTick = (function()");
+    lines.forEach(function (line) {
+      out.push(line === "" ? "" : "    " + line);
+    });
+    out.push("    return __vs_tick_modules");
+    out.push("end)()");
+    out.push("");
+
+    return out.join("\n") + "\n";
   }
 
   function mergeScript(existing, generated) {
@@ -1407,14 +1514,14 @@
       return hasMapScript ? existing : "";
     }
     if (!hasMapScript) {
-      return generated + "\nfunction tick()\n    __vs_tick_modules()\nend\n";
+      return generated + "\nfunction tick()\n    __vsTick()\nend\n";
     }
     var hook;
     if (/\bfunction\s+tick\s*\(/.test(existing)) {
       // Keep the map's own tick untouched; rebind the global afterwards.
-      hook = "local __vs_map_tick = tick\n\nfunction tick(dt)\n    __vs_map_tick(dt)\n    __vs_tick_modules()\nend\n";
+      hook = "local __vs_map_tick = tick\n\nfunction tick(dt)\n    __vs_map_tick(dt)\n    __vsTick()\nend\n";
     } else {
-      hook = "function tick()\n    __vs_tick_modules()\nend\n";
+      hook = "function tick()\n    __vsTick()\nend\n";
     }
     return existing.replace(/\s*$/, "") + "\n\n" + generated + "\n" + hook;
   }
@@ -1673,6 +1780,13 @@
     $("knockEnabled").addEventListener("change", function (e) {
       if (!mapCaps.antiKnockback) { e.target.checked = false; return; }
       cfg.map.antiKnockback = e.target.checked;
+      saveSettings();
+      syncUI();
+      if (previewOpen()) refreshPreview();
+    });
+    $("cooldownEnabled").addEventListener("change", function (e) {
+      if (!mapCaps.noCooldown) { e.target.checked = false; return; }
+      cfg.map.noCooldown = e.target.checked;
       saveSettings();
       syncUI();
       if (previewOpen()) refreshPreview();
